@@ -159,7 +159,7 @@ export const players = [
   },
   {
     name: "Taran0915",
-    peak: 2350,
+    peak: 2650,
     color: "text-red-200",
     matches: 550,
     status: "legend",
