@@ -18,7 +18,7 @@ function Nav({ lastVisitedNews }) {
     { title: "puzzles", disabled: false },
     { title: "records" },
     { title: "news", notify: notifyNews },
-    { title: "account", disabled: true },
+    { title: "account", disabled: false },
   ];
   const [selectedTab, setSelectedTab] = useQueryState("tab");
   const [, setSubTab] = useQueryState("subTab");

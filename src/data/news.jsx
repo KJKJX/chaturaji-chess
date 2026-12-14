@@ -1,5 +1,13 @@
 export const news = [
   {
+    title: "Account Update",
+    date: "2026-12-14T18:55:00.000Z",
+    type: "info",
+    tags: ["Version 2.3.0", "Chaturaji Content"],
+    description:
+      "The Chaturaji Content page now shows up to two quotes and two games. Admins can review, approve, or reject submissions; rejected entries free a spot.",
+  },
+  {
     title: "New Guide",
     date: "2026-10-31T15:17:32.706Z",
     type: "info",

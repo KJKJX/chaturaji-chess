@@ -15,7 +15,8 @@ import LearnPage from "./pages/LearnPage";
 import NewsPage from "./pages/NewsPage";
 import RecordsPage from "./pages/RecordsPage";
 import PuzzlesPage from "./pages/PuzzlesPage";
-const tabs = ["profile", "learn", "news", "records", "puzzles"];
+import AccountPage from "./pages/AccountPage";
+const tabs = ["profile", "learn", "news", "records", "puzzles", "account"];
 function App() {
   const [tab, setTab] = useQueryState("tab");
   const [to, setTo] = useQueryState("to");
@@ -60,6 +61,7 @@ function App() {
         )}
         {tab === "records" && <RecordsPage key="records" />}
         {tab === "puzzles" && <PuzzlesPage key="puzzles" />}
+        {tab === "account" && <AccountPage key="account" />}
       </AnimatePresence>
       <Footer />
     </div>

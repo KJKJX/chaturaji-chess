@@ -31,7 +31,7 @@ export const updates = [
     version: "2.3.0",
     title: "account update",
     description:
-      "Now you can create an account! Creating one will allow you to create puzzles, guides, tips, and more, which will be revised by our special admin team, and it will allow you track your puzzle progress.",
+      "Now you can create an account! Creating one will soon allow you to create puzzles, guides, tips, and more, which will be revised by our special admin team, and it will allow you track your puzzle progress. For now, you can submit chaturaji content like games and quotes.",
     date: "2026-12-01T04:00:00.000Z",
   },
 ].sort((a, b) =>

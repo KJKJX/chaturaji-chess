@@ -1,5 +1,10 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
+import Rank from "./Rank";
+import {
+  convertEloToString,
+  convertStringToRankObject,
+} from "../data/functions";
 const activeRateToObj = function (rate) {
   switch (rate) {
     case 0:
@@ -75,6 +80,14 @@ function PlayerPreview({ player, i }) {
                 ))}
               </div>
             )}
+            <div className="h-fit max-h-[11vw] flex justify-center items-center overflow-clip">
+              <Rank
+                size={0.5}
+                rank={convertStringToRankObject(
+                  convertEloToString(player.peak),
+                )}
+              />
+            </div>
             <a
               target="_blank"
               className="hover:text-white/90 duration-100 text-white/80 hover:underline text-center text-[1.1vw]"

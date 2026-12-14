@@ -1,0 +1,313 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+    }
+
+    function validUsername(usernameKey) {
+      return request.resource.data.keys().hasAll(['uid', 'username', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'username', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.username is string
+        && request.resource.data.username.size() >= 3
+        && request.resource.data.username.size() <= 24
+        && usernameKey.matches('^[a-z0-9_]{3,24}$')
+        && request.resource.data.username.lower() == usernameKey
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+          == request.resource.data.username;
+    }
+
+    function validSubmissionBase() {
+      return signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.username is string
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+          == request.resource.data.username
+        && request.resource.data.status == 'pending'
+        && request.resource.data.date is string
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.caption is string
+        && request.resource.data.caption.size() > 0
+        && request.resource.data.caption.size() <= 80
+        && request.resource.data.description is string
+        && request.resource.data.description.size() > 0
+        && request.resource.data.description.size() <= 1000;
+    }
+
+    function validAdminContentUpdate() {
+      return request.resource.data.status in ['pending', 'published', 'rejected']
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.username == resource.data.username
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.date == resource.data.date
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.caption is string
+        && request.resource.data.caption.size() > 0
+        && request.resource.data.caption.size() <= 80
+        && request.resource.data.description is string
+        && request.resource.data.description.size() > 0
+        && request.resource.data.description.size() <= 1000
+        && (
+          (
+            resource.data.type == 'quote'
+            && request.resource.data.keys().hasOnly([
+              'type', 'quote', 'from', 'caption', 'description',
+              'date', 'uid', 'username', 'status', 'createdAt'
+            ])
+            && request.resource.data.quote is string
+            && request.resource.data.quote.size() > 0
+            && request.resource.data.quote.size() <= 500
+            && request.resource.data.from is string
+            && request.resource.data.from.size() > 0
+            && request.resource.data.from.size() <= 80
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'quote', 'from', 'caption', 'description', 'status'
+            ])
+          )
+          ||
+          (
+            resource.data.type == 'game'
+            && request.resource.data.keys().hasOnly([
+              'type', 'link', 'title', 'caption', 'description',
+              'date', 'uid', 'username', 'status', 'createdAt'
+            ])
+            && request.resource.data.link is string
+            && request.resource.data.link.matches('https://.*')
+            && request.resource.data.link.size() <= 500
+            && request.resource.data.title is string
+            && request.resource.data.title.size() > 0
+            && request.resource.data.title.size() <= 120
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'link', 'title', 'caption', 'description', 'status'
+            ])
+          )
+        );
+    }
+
+    function validQuoteSubmission() {
+      return request.resource.data.type == 'quote'
+        && request.resource.data.keys().hasAll([
+          'type', 'quote', 'from', 'caption', 'description',
+          'date', 'uid', 'username', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'type', 'quote', 'from', 'caption', 'description',
+          'date', 'uid', 'username', 'status', 'createdAt'
+        ])
+        && request.resource.data.quote is string
+        && request.resource.data.quote.size() > 0
+        && request.resource.data.quote.size() <= 500
+        && request.resource.data.from == request.resource.data.username;
+    }
+
+    function validGameSubmission() {
+      return request.resource.data.type == 'game'
+        && request.resource.data.keys().hasAll([
+          'type', 'link', 'title', 'caption', 'description',
+          'date', 'uid', 'username', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'type', 'link', 'title', 'caption', 'description',
+          'date', 'uid', 'username', 'status', 'createdAt'
+        ])
+        && request.resource.data.link is string
+        && request.resource.data.link.size() > 0
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120;
+    }
+
+    function isQuotaSlot(contentId) {
+      return contentId in ['quote_1', 'quote_2', 'game_1', 'game_2'];
+    }
+
+    function quotaSlotType(contentId) {
+      return contentId.matches('^quote_[12]$') ? 'quote' : 'game';
+    }
+
+    function slotMatchesContent(contentId, status, uid) {
+      return existsAfter(
+          /databases/$(database)/documents/content/$(contentId)
+        )
+        && getAfter(
+          /databases/$(database)/documents/content/$(contentId)
+        ).data.uid == uid
+        && getAfter(
+          /databases/$(database)/documents/content/$(contentId)
+        ).data.type == quotaSlotType(contentId)
+        && getAfter(
+          /databases/$(database)/documents/content/$(contentId)
+        ).data.status == status;
+    }
+
+    function quotaSlotMatches(contentId, status, uid) {
+      return existsAfter(
+          /databases/$(database)/documents/submissionSlots/$(contentId)
+        )
+        && getAfter(
+          /databases/$(database)/documents/submissionSlots/$(contentId)
+        ).data.contentId == contentId
+        && getAfter(
+          /databases/$(database)/documents/submissionSlots/$(contentId)
+        ).data.type == quotaSlotType(contentId)
+        && getAfter(
+          /databases/$(database)/documents/submissionSlots/$(contentId)
+        ).data.uid == uid
+        && getAfter(
+          /databases/$(database)/documents/submissionSlots/$(contentId)
+        ).data.status == status;
+    }
+
+    function validSlotClaim(contentId) {
+      return signedIn()
+        && isQuotaSlot(contentId)
+        && request.resource.data.keys().hasAll([
+          'contentId', 'type', 'uid', 'status'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'contentId', 'type', 'uid', 'status'
+        ])
+        && request.resource.data.contentId == contentId
+        && request.resource.data.type == quotaSlotType(contentId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && slotMatchesContent(contentId, 'pending', request.auth.uid);
+    }
+
+    function validRejectedResubmission(contentId) {
+      return signedIn()
+        && isQuotaSlot(contentId)
+        && resource.data.status == 'rejected'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.type == quotaSlotType(contentId)
+        && request.resource.data.createdAt == request.time
+        && validSubmissionBase()
+        && (
+          validQuoteSubmission()
+          || validGameSubmission()
+        )
+        && quotaSlotMatches(contentId, 'pending', request.auth.uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'quote', 'from', 'link', 'title', 'caption', 'description', 'date',
+          'uid', 'username', 'status', 'createdAt'
+        ]);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['uid', 'email', 'username', 'createdAt'])
+        && request.resource.data.keys().hasAll(['isAdmin'])
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'username', 'isAdmin', 'createdAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email is string
+        && request.resource.data.username is string
+        && request.resource.data.isAdmin == false
+        && request.resource.data.username.size() >= 3
+        && request.resource.data.username.size() <= 24
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username.lower()))
+          .data.uid == uid;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isAdmin'])
+        && request.resource.data.isAdmin is bool;
+      allow delete: if false;
+    }
+
+    match /usernames/{usernameKey} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn()
+        && validUsername(usernameKey)
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /submissionSlots/{slotId} {
+      allow get: if signedIn() && isQuotaSlot(slotId);
+      allow list: if false;
+      allow create: if validSlotClaim(slotId);
+      allow update: if request.resource.data.keys().hasAll([
+        'contentId', 'type', 'uid', 'status'
+      ])
+        && request.resource.data.keys().hasOnly([
+          'contentId', 'type', 'uid', 'status'
+        ])
+        && (
+          (
+            resource.data.status == 'available'
+            && validSlotClaim(slotId)
+          )
+          || (
+            isAdmin()
+            && resource.data.status == 'pending'
+            && request.resource.data.contentId == slotId
+            && request.resource.data.type == resource.data.type
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.status == 'published'
+            && slotMatchesContent(slotId, 'published', resource.data.uid)
+          )
+          || (
+            isAdmin()
+            && resource.data.status == 'pending'
+            && request.resource.data.contentId == slotId
+            && request.resource.data.type == resource.data.type
+            && request.resource.data.uid == null
+            && request.resource.data.status == 'available'
+            && slotMatchesContent(slotId, 'rejected', resource.data.uid)
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /content/{contentId} {
+      allow read: if resource.data.status == 'published'
+        || (signedIn() && (resource.data.uid == request.auth.uid || isAdmin()));
+      allow create: if validSubmissionBase()
+        && (
+          (
+            validQuoteSubmission()
+            && isQuotaSlot(contentId)
+            && quotaSlotType(contentId) == 'quote'
+            && quotaSlotMatches(contentId, 'pending', request.auth.uid)
+          )
+          ||
+          (
+            validGameSubmission()
+            && isQuotaSlot(contentId)
+            && quotaSlotType(contentId) == 'game'
+            && quotaSlotMatches(contentId, 'pending', request.auth.uid)
+          )
+        );
+      allow update: if (
+          isAdmin()
+          && resource.data.status == 'pending'
+          && validAdminContentUpdate()
+          && (
+            !isQuotaSlot(contentId)
+            || request.resource.data.status == 'pending'
+            || (
+              request.resource.data.status == 'published'
+              && quotaSlotMatches(contentId, 'published', resource.data.uid)
+            )
+            || (
+              request.resource.data.status == 'rejected'
+              && quotaSlotMatches(contentId, 'available', null)
+            )
+          )
+        )
+        || validRejectedResubmission(contentId);
+      allow delete: if false;
+    }
+  }
+}

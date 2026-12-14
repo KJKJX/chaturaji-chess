@@ -54,7 +54,7 @@ export const players = [
   },
   {
     name: "waterdragon888",
-    peak: 2300,
+    peak: 2400,
     color: "text-purple-100",
     status: "contributor",
     contributions: ["Helped with board feature", "Codes with Python"],
@@ -65,7 +65,7 @@ export const players = [
   },
   {
     name: "Universoul_Crown",
-    peak: 2271,
+    peak: 2300,
     color: "text-emerald-100",
     status: "creator",
     contributions: ["Created the website"],
@@ -76,7 +76,7 @@ export const players = [
   },
   {
     name: "SxbZer0",
-    peak: 2321,
+    peak: 2350,
     color: "text-sky-200",
     status: "sub creator",
     contributions: ["Helped create the website", "Close friend of Universoul"],
@@ -87,7 +87,7 @@ export const players = [
   },
   {
     name: "Diamond_427",
-    peak: 2300,
+    peak: 2150,
     color: "text-amber-100",
     status: "contributor",
     contributions: ["Gave ideas for updates"],
@@ -159,7 +159,7 @@ export const players = [
   },
   {
     name: "Taran0915",
-    peak: 2650,
+    peak: 2450,
     color: "text-red-200",
     matches: 550,
     status: "legend",
